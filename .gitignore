@@ -1,0 +1,10 @@
+/build/
+__pycache__/
+*.pyc
+*.chd
+*.iso
+*.cue
+*.bin
+*.str
+*.bsv
+!tests/SMDEC.BSV
