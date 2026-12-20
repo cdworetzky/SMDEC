@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smdec-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# These job names are required status checks on main.
+jobs:
+  host:
+    name: Host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install test dependencies
+        run: python -m pip install --only-binary=:all: -r tests/requirements.txt
+      - name: Run Python and C regressions
+        # The local test suite skips native checks when GCC is absent.
+        run: |
+          gcc --version
+          python -m unittest discover -s tests -v
+
+  saturn:
+    name: Saturn build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Cross-compile the library and build the example disc
+        run: python build.py --example
+      - name: Verify the demo disc and library
+        run: python tests/check_demo.py
+      - name: Upload library and public header
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smdec-sh2
+          path: |
+            build/libsmdec.a
+            include/smdec.h
+          if-no-files-found: error
+          retention-days: 7
